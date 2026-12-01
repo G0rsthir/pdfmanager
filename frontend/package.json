@@ -15,32 +15,32 @@
   "dependencies": {
     "@chakra-ui/react": "^3.37.0",
     "@emotion/react": "^11.14.0",
-    "@tanstack/react-form": "^1.33.5",
-    "@tanstack/react-query": "^5.104.1",
+    "@tanstack/react-form": "^1.33.6",
+    "@tanstack/react-query": "^5.108.4",
     "next-themes": "^0.4.6",
     "pdfjs-dist": "5.4.624",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
     "react-icons": "^5.7.0",
-    "react-router": "^8.5.1",
-    "swagger-ui-react": "^5.33.1",
+    "react-router": "^8.5.3",
+    "swagger-ui-react": "^5.36.0",
     "zod": "^4.6.5",
     "zustand": "^5.0.15"
   },
   "devDependencies": {
     "@chakra-ui/cli": "^3.37.0",
     "@hey-api/openapi-ts": "^0.99.0",
-    "@types/node": "^26.6.6",
-    "@types/react": "^19.3.0",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@types/swagger-ui-react": "^5.18.0",
     "@vitejs/plugin-react": "^6.1.2",
     "globals": "^17.13.0",
-    "oxc-transform-react": "^0.156.0",
-    "oxlint": "^1.93.0",
-    "oxlint-tsgolint": "^7.0.2007",
+    "oxc-transform-react": "^0.158.0",
+    "oxlint": "^1.95.0",
+    "oxlint-tsgolint": "^7.0.2009",
     "typescript": "~7.0.2",
-    "vite": "^8.3.4"
+    "vite": "^8.4.0"
   },
   "overrides": {
     "swagger-ui-react": {
