@@ -14,7 +14,7 @@ export const AccessScopeSchema = {
   title: "AccessScope",
 } as const;
 
-export const AccessTokenSchema = {
+export const AccessTokenResponseSchema = {
   properties: {
     access_token: {
       type: "string",
@@ -24,16 +24,21 @@ export const AccessTokenSchema = {
       type: "string",
       title: "Token Type",
     },
-    expires: {
+    expires_at: {
       type: "string",
       format: "date-time",
-      title: "Expires",
+      title: "Expires At",
+    },
+    expires_in: {
+      type: "integer",
+      title: "Expires In",
+      readOnly: true,
     },
   },
   type: "object",
-  required: ["access_token", "token_type", "expires"],
-  title: "AccessToken",
-  description: "API access token.",
+  required: ["access_token", "token_type", "expires_at", "expires_in"],
+  title: "AccessTokenResponse",
+  description: "API access token",
 } as const;
 
 export const AnnotationResponseSchema = {
@@ -2499,6 +2504,28 @@ export const ValidationErrorSchema = {
   type: "object",
   required: ["loc", "msg", "type"],
   title: "ValidationError",
+} as const;
+
+export const AccessTokenResponseWritableSchema = {
+  properties: {
+    access_token: {
+      type: "string",
+      title: "Access Token",
+    },
+    token_type: {
+      type: "string",
+      title: "Token Type",
+    },
+    expires_at: {
+      type: "string",
+      format: "date-time",
+      title: "Expires At",
+    },
+  },
+  type: "object",
+  required: ["access_token", "token_type", "expires_at"],
+  title: "AccessTokenResponse",
+  description: "API access token",
 } as const;
 
 export const ApiKeyResponseWritableSchema = {

@@ -23,11 +23,11 @@ export const AccessScope = {
 export type AccessScope = (typeof AccessScope)[keyof typeof AccessScope];
 
 /**
- * AccessToken
+ * AccessTokenResponse
  *
- * API access token.
+ * API access token
  */
-export type AccessToken = {
+export type AccessTokenResponse = {
   /**
    * Access Token
    */
@@ -37,9 +37,13 @@ export type AccessToken = {
    */
   token_type: string;
   /**
-   * Expires
+   * Expires At
    */
-  expires: Date;
+  expires_at: Date;
+  /**
+   * Expires In
+   */
+  readonly expires_in: number;
 };
 
 /**
@@ -1709,6 +1713,26 @@ export type ValidationError = {
 };
 
 /**
+ * AccessTokenResponse
+ *
+ * API access token
+ */
+export type AccessTokenResponseWritable = {
+  /**
+   * Access Token
+   */
+  access_token: string;
+  /**
+   * Token Type
+   */
+  token_type: string;
+  /**
+   * Expires At
+   */
+  expires_at: Date;
+};
+
+/**
  * ApiKeyResponse
  */
 export type ApiKeyResponseWritable = {
@@ -2190,7 +2214,7 @@ export type CreateAuthTokenResponses = {
   /**
    * Successful Response
    */
-  200: AccessToken;
+  200: AccessTokenResponse;
 };
 
 export type CreateAuthTokenResponse =
@@ -2207,7 +2231,7 @@ export type RefreshAuthTokenResponses = {
   /**
    * Successful Response
    */
-  200: AccessToken;
+  200: AccessTokenResponse;
 };
 
 export type RefreshAuthTokenResponse =

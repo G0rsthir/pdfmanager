@@ -3,7 +3,7 @@ from uuid import UUID
 from pydantic import SecretStr
 
 from server.const import AuthProviderTypesEnum, RolesEnum
-from server.exceptions import ConfigurationError, FieldError, FieldValidationErrors, InvalidActionError
+from server.exceptions import ConfigurationError, DomainRule, InvalidActionError
 from server.models import ORMAuthProviderOidc, ORMUser
 from server.repositories import AuthProviderRepository, RoleRepository, UserRepository
 from server.schemas.identity import (
@@ -16,25 +16,23 @@ from server.schemas.identity import (
 )
 from server.security.password import BcryptPasswordHasher
 
+MIN_PASSWORD_LENGTH = 3
 
-def validate_passwords(password: tuple[str, SecretStr], confirm: tuple[str, SecretStr]):
+
+def validate_passwords(password: SecretStr, confirm: SecretStr):
     """
-    Raising FieldError is API responsibility, but to simplify code and avoid duplication, we can raise it from service layer.
+    Check a new password
+
+    Raises:
+        InvalidActionError: If a password is too short, or differ
     """
-    password_field, password_value = password
-    confirm_field, confirm_value = confirm
-
-    if len(password_value.get_secret_value()) < 3:
-        raise FieldError(field=password_field, msg="Password must be at least 3 characters long")
-
-    if len(confirm_value.get_secret_value()) < 3:
-        raise FieldError(field=confirm_field, msg="Password must be at least 3 characters long")
-
-    if password_value != confirm_value:
-        raise FieldValidationErrors(
-            FieldError(field=password_field, msg="Passwords do not match"),
-            FieldError(field=confirm_field, msg="Passwords do not match"),
-        )
+    too_short = f"Password must be at least {MIN_PASSWORD_LENGTH} characters long"
+    if len(password.get_secret_value()) < MIN_PASSWORD_LENGTH:
+        raise InvalidActionError(msg=too_short, rule=DomainRule.PASSWORD_TOO_SHORT)
+    if len(confirm.get_secret_value()) < MIN_PASSWORD_LENGTH:
+        raise InvalidActionError(msg=too_short, rule=DomainRule.PASSWORD_CONFIRM_TOO_SHORT)
+    if password != confirm:
+        raise InvalidActionError(msg="Passwords do not match", rule=DomainRule.PASSWORDS_DO_NOT_MATCH)
 
 
 class IdentityService:
@@ -51,7 +49,7 @@ class IdentityService:
 
     async def create_initial_user(self, data: SetupUser):
         if await self.user_repo.is_initial_user_exists():
-            raise InvalidActionError(msg="Initial user already created", rule="initial_user_already_created")
+            raise InvalidActionError(msg="Initial user already created", rule=DomainRule.INITIAL_USER_ALREADY_CREATED)
 
         role = await self.role_repo.get_by_name(role_name=RolesEnum.ADMIN)
         provider = await self.provider_repo.get_by_name(provider_name=AuthProviderTypesEnum.LOCAL)
@@ -62,10 +60,7 @@ class IdentityService:
         if provider is None:
             raise ConfigurationError(f'Auth provider "{AuthProviderTypesEnum.LOCAL}" not found')
 
-        validate_passwords(
-            password=("password", data.password),
-            confirm=("password_confirm", data.password_confirm),
-        )
+        validate_passwords(data.password, data.password_confirm)
 
         password_hash = self.password_hasher.hash(data.password.get_secret_value())
 
@@ -85,7 +80,7 @@ class IdentityService:
 
         if user.is_external:
             raise InvalidActionError(
-                rule="external_user_details_update_forbidden",
+                rule=DomainRule.EXTERNAL_USER_DETAILS_UPDATE_FORBIDDEN,
                 msg="You cannot update details of an external user",
             )
 
@@ -95,7 +90,7 @@ class IdentityService:
         if email is not None:
             user_wth_same_email = await self.user_repo.get_by_email(email=email)
             if user_wth_same_email and user_wth_same_email.id != user_id:
-                raise InvalidActionError(rule="email_already_in_use", msg="Email is already in use")
+                raise InvalidActionError(rule=DomainRule.EMAIL_ALREADY_IN_USE, msg="Email is already in use")
             user.email = email
 
         await self.user_repo.commit()
@@ -107,19 +102,16 @@ class IdentityService:
 
         if not user.can_authenticate_by_local_password():
             raise InvalidActionError(
-                rule="account_does_not_support_local_authentication",
+                rule=DomainRule.ACCOUNT_DOES_NOT_SUPPORT_LOCAL_AUTHENTICATION,
                 msg="User account is disabled or does not support local authentication",
             )
 
         is_valid = self.password_hasher.verify(password_old.get_secret_value(), user.password_hash)
 
         if not is_valid:
-            raise InvalidActionError(rule="invalid_old_password", msg="Invalid current password")
+            raise InvalidActionError(rule=DomainRule.INVALID_OLD_PASSWORD, msg="Invalid current password")
 
-        validate_passwords(
-            password=("password_new", password_new),
-            confirm=("password_confirm", password_confirm),
-        )
+        validate_passwords(password_new, password_confirm)
 
         user.password_hash = self.password_hasher.hash(password_new.get_secret_value())
         await self.user_repo.commit()
@@ -129,22 +121,20 @@ class IdentityService:
 
         if not user.can_authenticate_by_local_password():
             raise InvalidActionError(
-                rule="account_does_not_support_local_authentication",
+                rule=DomainRule.ACCOUNT_DOES_NOT_SUPPORT_LOCAL_AUTHENTICATION,
                 msg="User account is disabled or does not support local authentication",
             )
 
-        validate_passwords(
-            password=("password", password),
-            confirm=("password_confirm", password_confirm),
-        )
+        validate_passwords(password, password_confirm)
 
         user.password_hash = self.password_hasher.hash(password.get_secret_value())
         await self.user_repo.commit()
 
     async def delete_user(self, request_user_id: UUID, user_id: UUID):
         if user_id == request_user_id:
-            raise InvalidActionError("You cannot delete your own account", rule="self_account_deletion_forbidden")
-
+            raise InvalidActionError(
+                "You cannot delete your own account", rule=DomainRule.SELF_ACCOUNT_DELETION_FORBIDDEN
+            )
         user = await self.user_repo.get_by_id(user_id)
         await self.user_repo.delete(user)
         await self.user_repo.commit()
@@ -153,7 +143,7 @@ class IdentityService:
 
         is_email_in_use = await self.user_repo.get_by_email(email=data.email)
         if is_email_in_use is not None:
-            raise InvalidActionError(rule="email_already_in_use", msg="Email is already in use")
+            raise InvalidActionError(rule=DomainRule.EMAIL_ALREADY_IN_USE, msg="Email is already in use")
 
         role = await self.role_repo.get_by_id(data.role_id)
         provider = await self.provider_repo.get_by_name(provider_name=AuthProviderTypesEnum.LOCAL)
@@ -161,10 +151,7 @@ class IdentityService:
         if provider is None:
             raise ConfigurationError(f'Auth provider "{AuthProviderTypesEnum.LOCAL}" not found')
 
-        validate_passwords(
-            password=("password", data.password),
-            confirm=("password_confirm", data.password_confirm),
-        )
+        validate_passwords(data.password, data.password_confirm)
 
         password_hash = self.password_hasher.hash(data.password.get_secret_value())
 
@@ -185,11 +172,11 @@ class IdentityService:
 
         is_email_in_use = await self.user_repo.get_by_email(email=data.email)
         if is_email_in_use and is_email_in_use.id != user_id:
-            raise InvalidActionError(rule="email_already_in_use", msg="Email is already in use")
+            raise InvalidActionError(rule=DomainRule.EMAIL_ALREADY_IN_USE, msg="Email is already in use")
 
         if user.is_external:
             raise InvalidActionError(
-                rule="external_user_details_update_forbidden",
+                rule=DomainRule.EXTERNAL_USER_DETAILS_UPDATE_FORBIDDEN,
                 msg="You cannot update details of an external user",
             )
 
@@ -200,8 +187,8 @@ class IdentityService:
                 count = await self.user_repo.count_by_role_id(role_id=current_role.id, only_enabled=True)
                 if count == 1:
                     raise InvalidActionError(
-                        rule="last_admin_account_disable_forbidden",
-                        msg="You cannot disable the last active admin account",
+                        rule=DomainRule.LAST_ADMIN_ACCOUNT_DISABLE_FORBIDDEN,
+                        msg="You cannot disable the last admin account",
                     )
 
         role = await self.role_repo.get_by_id(data.role_id)
@@ -220,8 +207,9 @@ class IdentityService:
         """
         provider = await self.provider_repo.get_by_name(provider_name=data.name)
         if provider is not None:
-            raise InvalidActionError(rule="provider_name_already_in_use", msg="Provider name is already in use")
-
+            raise InvalidActionError(
+                rule=DomainRule.PROVIDER_NAME_ALREADY_IN_USE, msg="Auth provider name is already in use"
+            )
         roles = await self.role_repo.get_list()
 
         # Future: In future replace with proper implementation
@@ -248,8 +236,9 @@ class IdentityService:
 
         provider_with_same_name = await self.provider_repo.get_by_name(provider_name=data.name)
         if provider_with_same_name and provider_with_same_name.id != provider_id:
-            raise InvalidActionError(rule="provider_name_already_in_use", msg="Provider name is already in use")
-
+            raise InvalidActionError(
+                rule=DomainRule.PROVIDER_NAME_ALREADY_IN_USE, msg="Auth provider name is already in use"
+            )
         if data.client_secret.get_secret_value() != "" and not data.client_secret.get_secret_value().startswith("****"):
             provider.client_secret = data.client_secret.get_secret_value()
 
@@ -265,7 +254,7 @@ class IdentityService:
         if data.auto_login is True:
             if not provider.is_valid:
                 raise InvalidActionError(
-                    rule="invalid_provider_configuration",
+                    rule=DomainRule.INVALID_PROVIDER_CONFIGURATION,
                     msg="Provider configuration is invalid. Please fill in all required fields before enabling auto login",
                 )
 

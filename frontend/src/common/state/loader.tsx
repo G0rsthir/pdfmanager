@@ -4,6 +4,7 @@ import { AppLoadingOverlay } from "@/components/ui/feedback";
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { useAuth } from "../auth/hooks";
+import { rememberReturnPath, takeReturnPath } from "../auth/return-path";
 import { loadSession } from "../auth/tokens";
 import { useAppState } from "./hooks";
 
@@ -47,12 +48,14 @@ function Lifecycle({ children }: { children?: React.ReactNode }) {
   // It should not be used to redirect the user to the login page on user-initiated
   // events (logout, expiration).
   useEffect(() => {
-    if (session) return;
+    if (!session) {
+      rememberReturnPath(location);
+      void navigate("/login", { replace: true });
+      return;
+    }
 
-    void navigate("/login", {
-      state: { from: location, type: "logout" },
-      replace: true,
-    });
+    const returnPath = takeReturnPath();
+    if (returnPath) void navigate(returnPath, { replace: true });
 
     // eslint-disable-next-line react-hooks/exhaustive-deps, react-x/exhaustive-deps
   }, []);

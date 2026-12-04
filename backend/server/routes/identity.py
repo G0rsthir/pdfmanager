@@ -12,8 +12,9 @@ from server.dependencies import (
     RoleRepositoryDependency,
     UserRepositoryDependency,
 )
-from server.exceptions import FieldError, InvalidActionError
+from server.exceptions import DomainRule, InvalidActionError
 from server.routes._assemblers import build_oidc_provider_response
+from server.routes._errors import password_field_rules, raise_as_field_error
 from server.schemas.identity import (
     AuthProviderOidcCreateRequest,
     AuthProviderOidcResponse,
@@ -27,6 +28,13 @@ from server.schemas.identity import (
 from server.schemas.security import AccessSessionContext, CredentialsReset
 
 router = APIRouter(prefix="/identity")
+
+
+_FIELD_RULES = {
+    DomainRule.EMAIL_ALREADY_IN_USE: "email",
+    DomainRule.PROVIDER_NAME_ALREADY_IN_USE: "name",
+    **password_field_rules(),
+}
 
 
 @router.get(path="/roles", response_model=list[RoleResponse], operation_id="ListRoles")
@@ -55,9 +63,7 @@ async def create_user(
     try:
         return await identity_service.create_local_user(data=data)
     except InvalidActionError as e:
-        if e.rule == "email_already_in_use":
-            raise FieldError(field="email", msg="Email is already in use") from e
-        raise
+        raise_as_field_error(e, _FIELD_RULES)
 
 
 @router.put(path="/users/{id}", operation_id="UpdateUser")
@@ -73,11 +79,7 @@ async def update_user(
     try:
         await identity_service.update_user(user_id=user_id, data=data)
     except InvalidActionError as e:
-        if e.rule == "email_already_in_use":
-            raise FieldError(field="email", msg="Email is already in use") from e
-        if e.rule == "last_admin_account_disable_forbidden":
-            raise InvalidActionError("You cannot disable the last admin account", rule=e.rule) from e
-        raise
+        raise_as_field_error(e, _FIELD_RULES)
 
 
 @router.post(path="/users/{id}/password", operation_id="ResetUserPassword")
@@ -151,9 +153,7 @@ async def create_provider_oidc(
     try:
         await identity_service.create_oidc_provider(data=data)
     except InvalidActionError as e:
-        if e.rule == "provider_name_already_in_use":
-            raise FieldError(field="name", msg="Auth provider name is already in use") from e
-        raise
+        raise_as_field_error(e, _FIELD_RULES)
 
 
 @router.put(path="/auth_providers/oidc/{id}", operation_id="UpdateOidcAuthProvider")
@@ -167,9 +167,7 @@ async def update_provider_oidc(
     try:
         await identity_service.update_oidc_provider(provider_id=provider_id, data=data)
     except InvalidActionError as e:
-        if e.rule == "provider_name_already_in_use":
-            raise FieldError(field="name", msg="Auth provider name is already in use") from e
-        raise
+        raise_as_field_error(e, _FIELD_RULES)
 
 
 @router.delete(path="/auth_providers/oidc/{id}", operation_id="DeleteOidcAuthProvider")

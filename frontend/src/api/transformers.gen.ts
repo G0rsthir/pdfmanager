@@ -21,22 +21,22 @@ import type {
   SearchFilesResponse,
 } from "./types.gen";
 
-const accessTokenSchemaResponseTransformer = (data: any) => {
-  data.expires = new Date(data.expires);
+const accessTokenResponseSchemaResponseTransformer = (data: any) => {
+  data.expires_at = new Date(data.expires_at);
   return data;
 };
 
 export const createAuthTokenResponseTransformer = async (
   data: any,
 ): Promise<CreateAuthTokenResponse> => {
-  data = accessTokenSchemaResponseTransformer(data);
+  data = accessTokenResponseSchemaResponseTransformer(data);
   return data;
 };
 
 export const refreshAuthTokenResponseTransformer = async (
   data: any,
 ): Promise<RefreshAuthTokenResponse> => {
-  data = accessTokenSchemaResponseTransformer(data);
+  data = accessTokenResponseSchemaResponseTransformer(data);
   return data;
 };
 

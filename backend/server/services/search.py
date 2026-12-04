@@ -87,9 +87,9 @@ class SearchService:
 
     async def _run_any_annotation_filter(self, doc_ids: list[UUID], context: SearchContext):
         annotations = await self._annotations.list_by_files(doc_ids)
-        annotations = [a for anns in annotations.values() for a in anns]
+        annotation_list = [a for anns in annotations.values() for a in anns]
 
-        await self._emit_annotation_hits(annotations=annotations, context=context)
+        await self._emit_annotation_hits(annotations=annotation_list, context=context)
 
     async def _run_label_filter(self, label: str, doc_ids: list[UUID], context: SearchContext):
         annotations = await self._annotations.list_by_label(label, doc_ids)

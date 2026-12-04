@@ -363,7 +363,7 @@ export const revokeTokenMutation = (
 /**
  * Authenticate With Password
  *
- * Create access and refresh tokens using Basic Auth.
+ * Create access and refresh tokens using Basic Auth
  */
 export const createAuthTokenMutation = (
   options?: Partial<Options<CreateAuthTokenData>>,

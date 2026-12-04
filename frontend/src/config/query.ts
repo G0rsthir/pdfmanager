@@ -1,3 +1,4 @@
+import { parseAPIError } from "@/common/error";
 import { MutationCache, QueryClient } from "@tanstack/react-query";
 
 interface MutationMetaMeta extends Record<string, unknown> {
@@ -19,6 +20,12 @@ declare module "@tanstack/react-query" {
 
 // Tanstack query config
 export const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      retry: (failures, error) =>
+        failures < 2 && parseAPIError(error).isTemporary,
+    },
+  },
   mutationCache: new MutationCache({
     onSuccess: (_data, _variables, _context, mutation) => {
       if (!(mutation.options.meta?.invalidateQueries ?? true)) return;

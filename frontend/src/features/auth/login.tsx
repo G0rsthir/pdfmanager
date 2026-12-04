@@ -4,6 +4,7 @@ import type {
   SsoConfigResponse,
 } from "@/api/types.gen";
 import { useAuth } from "@/common/auth/hooks";
+import { takeReturnPath } from "@/common/auth/return-path";
 import { useAppState } from "@/common/state/hooks";
 import { GenericIconButton } from "@/components/ui/button";
 import { Form } from "@/components/ui/form/container";
@@ -21,12 +22,7 @@ import {
 } from "@chakra-ui/react";
 import { useEffect, useState } from "react";
 import { LuKeyRound } from "react-icons/lu";
-import { useLocation, useNavigate } from "react-router";
-import { z } from "zod";
-
-const loginRedirectStateSchema = z.object({
-  from: z.object({ pathname: z.string() }),
-});
+import { useNavigate } from "react-router";
 
 function useLoginState() {
   const navigate = useNavigate();
@@ -87,11 +83,7 @@ function SsoProviders({ providers }: { providers: SsoConfigResponse[] }) {
 }
 
 export function LoginPage() {
-  const location = useLocation();
   const navigate = useNavigate();
-
-  const redirectState = loginRedirectStateSchema.safeParse(location.state);
-  const to = redirectState.data?.from.pathname || "/";
 
   const auth = useAuth();
   const loginState = useLoginState();
@@ -109,7 +101,7 @@ export function LoginPage() {
       },
     }),
     onMutate: (value) => value,
-    onSuccess: () => void navigate(to, { replace: true }),
+    onSuccess: () => void navigate(takeReturnPath() ?? "/", { replace: true }),
   });
 
   return (

@@ -57,7 +57,7 @@ export function FileMetadataPanel({ file }: { file: FileResponse }) {
               <Text
                 truncate
                 textOverflow="ellipsis"
-                maxWidth="11/12"
+                maxWidth="30rem"
                 title={file.storage_key}
               >
                 {file.storage_key}
@@ -118,7 +118,7 @@ export function FileMetadataPanel({ file }: { file: FileResponse }) {
           >
             {formatRelativeTime(file.state.last_read_at)}
           </Row>
-          <Row label="Zoom">{file.state.scale}</Row>
+          <Row label="Zoom">{parseFloat(file.state.scale).toFixed(2)}</Row>
         </DataList.Root>
       </Section>
 

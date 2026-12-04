@@ -15,7 +15,7 @@ from server.dependencies import (
     TokenServiceDependency,
     UserRepositoryDependency,
 )
-from server.exceptions import AuthenticationError, AuthProviderNotFoundError, OAuthError
+from server.exceptions import AuthenticationError, AuthProviderNotFoundError
 from server.routes._responses import SSOErrorRedirectResponse
 from server.schemas.auth import (
     AuthenticateOidcRequest,
@@ -26,7 +26,7 @@ from server.schemas.auth import (
 )
 from server.schemas.general import RevokeResponse
 from server.schemas.identity import UserResponse, UserSessionResponse
-from server.schemas.security import AccessSessionContext, AccessToken, RefreshSessionContext
+from server.schemas.security import AccessSessionContext, AccessTokenResponse, RefreshSessionContext
 from server.security.oidc import OidcClient
 
 router = APIRouter(prefix="/auth")
@@ -51,15 +51,15 @@ async def get_current_session(
     )
 
 
-@router.post(path="/token", response_model=AccessToken, operation_id="CreateAuthToken")
+@router.post(path="/token", response_model=AccessTokenResponse, operation_id="CreateAuthToken")
 async def authenticate_with_password(
     response: Response,
     data: Annotated[OAuth2PasswordRequestForm, Depends()],
     token_service: TokenServiceDependency,
     auth_service: AuthServiceDependency,
-) -> AccessToken:
+) -> AccessTokenResponse:
     """
-    Create access and refresh tokens using Basic Auth.
+    Create access and refresh tokens using Basic Auth
     """
 
     result: AuthResult = await auth_service.authenticate_with_local_password(
@@ -83,14 +83,14 @@ async def authenticate_with_password(
     )
     response.set_cookie(**cookie.model_dump())
 
-    return AccessToken(
+    return AccessTokenResponse(
         access_token=access_token,
         token_type="bearer",
-        expires=result.session_revalidate_at,
+        expires_at=result.session_revalidate_at,
     )
 
 
-@router.post("/refresh", response_model=AccessToken, operation_id="RefreshAuthToken")
+@router.post("/refresh", response_model=AccessTokenResponse, operation_id="RefreshAuthToken")
 async def refresh_token(
     response: Response,
     refresh_session: Annotated[RefreshSessionContext, RefreshSecurity(scopes=[RefreshScopeEnum.TOKEN_REFRESH])],
@@ -119,10 +119,10 @@ async def refresh_token(
         )
         response.set_cookie(**cookie.model_dump())
 
-    return AccessToken(
+    return AccessTokenResponse(
         access_token=access_token,
         token_type="bearer",
-        expires=result.session_revalidate_at,
+        expires_at=result.session_revalidate_at,
     )
 
 
@@ -178,10 +178,8 @@ async def oidc_authorize(
         redirect_url = str(request.url_for("oidc_callback", id=provider_id))
 
         return await oidc_client.authorize_redirect(request, redirect_url=redirect_url)
-    except AuthenticationError as e:
-        return SSOErrorRedirectResponse(description=str(e), error_code=400)
-    except Exception:
-        return SSOErrorRedirectResponse()
+    except Exception as e:
+        return SSOErrorRedirectResponse(e)
 
 
 @router.get("/oidc/{id}/callback", response_class=RedirectResponse, operation_id="OidcCallback")
@@ -220,8 +218,5 @@ async def oidc_callback(
         )
         response.set_cookie(**cookie.model_dump())
         return response
-
-    except (OAuthError, AuthenticationError) as e:
-        return SSOErrorRedirectResponse(description=str(e), error_code=400)
-    except Exception:
-        return SSOErrorRedirectResponse()
+    except Exception as e:
+        return SSOErrorRedirectResponse(e)

@@ -1,7 +1,7 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Form, HTTPException, Path, Query, UploadFile, status
+from fastapi import APIRouter, Form, Path, Query, UploadFile
 from fastapi.responses import FileResponse as FastAPIFileResponse
 
 from server.const import UNSET, AccessScope
@@ -13,13 +13,14 @@ from server.dependencies import (
     TaskSchedulerDependency,
     UserRepositoryDependency,
 )
-from server.exceptions import FieldError, InvalidActionError
+from server.exceptions import DataIntegrityError, DomainRule, InvalidActionError, ThumbnailNotFoundError
 from server.routes._assemblers import (
     build_annotation_response,
     build_duplicate_file_group_response,
     build_file_response,
     build_library_tree_response,
 )
+from server.routes._errors import raise_as_field_error
 from server.schemas.identity import UserSummaryResponse
 from server.schemas.library import (
     AnnotationResponse,
@@ -51,6 +52,17 @@ from server.schemas.query import CollectionFilesQueryParams
 from server.schemas.security import AccessSessionContext
 
 router = APIRouter(prefix="/library")
+
+
+_FIELD_RULES = {
+    DomainRule.INVITE_USER_NOT_FOUND: "email",
+    DomainRule.COLLECTION_PARENT_SELF: "parent_id",
+    DomainRule.COLLECTION_PARENT_DESCENDANT: "parent_id",
+    DomainRule.COLLECTION_ROOT_OWNER_ONLY: "parent_id",
+    DomainRule.COLLECTION_MOVE_SHARED_ROOT: "parent_id",
+    DomainRule.MOVE_CROSS_OWNER: "parent_id",
+    DomainRule.UPLOAD_PDF_ONLY: "file",
+}
 
 
 @router.get(path="/collections", operation_id="ListCollections", response_model=list[CollectionResponse])
@@ -111,19 +123,14 @@ async def get_collection(
 
     perm = await permissions.get_effective_for_collection(collection_id, access_session.user_id)
     if not perm:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="User does not have permission to access collection",
-        )
+        raise DataIntegrityError(f"Collection has no permission for its reader: {collection_id}")
 
     owner_perm = await permissions.get_effective_owner_for_collection(collection_id)
     owner = await user_repo.get_by_id(owner_perm.user_id) if owner_perm else None
     grants = await permissions.list_for_collection(collection_id)
 
     if not owner:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Owner of the collection not found"
-        )
+        raise DataIntegrityError(f"Collection has no owner: {collection_id}")
 
     return CollectionWithDetailsResponse(
         id=collection.id,
@@ -211,9 +218,7 @@ async def invite_to_collection(
             permission=data.permission,
         )
     except InvalidActionError as e:
-        if e.rule == "user_not_found":
-            raise FieldError(field="email", msg="User with this email does not exist") from e
-        raise
+        raise_as_field_error(e, _FIELD_RULES)
 
 
 @router.delete(path="/collections/{collection_id}/permissions/{id}", operation_id="DeleteCollectionPermission")
@@ -260,15 +265,7 @@ async def update_collection(
             user_id=access_session.user_id, collection_id=collection_id, name=data.name, parent_id=data.parent_id
         )
     except InvalidActionError as e:
-        if e.rule in (
-            "collection_parent_self",
-            "collection_parent_descendant",
-            "collection_root_owner_only",
-            "collection_move_shared_root",
-            "move_cross_owner",
-        ):
-            raise FieldError(field="parent_id", msg=str(e)) from e
-        raise
+        raise_as_field_error(e, _FIELD_RULES)
 
 
 @router.delete(path="/collections/{id}", operation_id="DeleteCollection")
@@ -454,9 +451,7 @@ async def upload_file(
             description=description,
         )
     except InvalidActionError as e:
-        if e.rule == "upload_pdf_only":
-            raise FieldError(field="file", msg="Only PDF files are supported") from e
-        raise
+        raise_as_field_error(e, _FIELD_RULES)
 
     if file_record.is_pdf:
         await scheduler.run(
@@ -585,7 +580,7 @@ async def get_file_thumbnail(
     view = await library_service.get_file(user_id=access_session.user_id, file_id=file_id)
 
     if not view.file.thumbnail:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Thumbnail not available")
+        raise ThumbnailNotFoundError(file_id)
 
     async with library_service.open_file(view.file.thumbnail) as path:
         return FastAPIFileResponse(path, media_type=view.file.thumbnail_content_type)
@@ -612,12 +607,7 @@ async def update_tag(
     library_service: LibraryServiceDependency,
 ):
 
-    try:
-        await library_service.update_tag(user_id=access_session.user_id, tag_id=tag_id, color=data.color)
-    except InvalidActionError as e:
-        if e.rule != "tag_name_exists":
-            raise
-        raise FieldError(field="name", msg="Tag already exists") from e
+    await library_service.update_tag(user_id=access_session.user_id, tag_id=tag_id, color=data.color)
 
 
 @router.get(path="/authors", operation_id="ListAuthors", response_model=list[AuthorResponse])

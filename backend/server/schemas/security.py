@@ -43,14 +43,19 @@ class RefreshSessionContext(AuthSessionContextBase):
     scopes: list[RefreshScopeEnum] | None = None
 
 
-class AccessToken(BaseModel):
+class AccessTokenResponse(BaseModel):
     """
-    API access token.
+    API access token
     """
 
     access_token: str
     token_type: str
-    expires: datetime
+    expires_at: AwareDatetime
+
+    @computed_field
+    @property
+    def expires_in(self) -> int:
+        return (self.expires_at - datetime.now(UTC)).seconds
 
 
 class Credentials(BaseModel):

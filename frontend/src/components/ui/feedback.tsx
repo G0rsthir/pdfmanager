@@ -1,4 +1,4 @@
-import type { APIError } from "@/common/error";
+import { parseAPIError } from "@/common/error";
 import {
   Center,
   Spinner,
@@ -38,14 +38,14 @@ interface QueryViewProps<T> {
     isError: boolean;
     isSuccess: boolean;
     data: T | undefined;
-    apiError: APIError | null;
+    error: unknown;
   };
   children: (data: T) => ReactNode;
 }
 
 export function QueryView<T>({ query, children }: QueryViewProps<T>) {
   if (query.isError)
-    return <LoadingError>{query.apiError?.message}</LoadingError>;
+    return <LoadingError>{parseAPIError(query.error).message}</LoadingError>;
   if (query.isLoading) return <ContentLoadingOverlay />;
   if (query.isSuccess && query.data !== undefined) return children(query.data);
   return null;
@@ -64,8 +64,9 @@ export function MultiQueryView<T extends readonly unknown[]>({
 }: MultiQueryViewProps<T>) {
   const list: readonly Query<unknown>[] = queries;
 
-  const error = list.find((query) => query.isError);
-  if (error) return <LoadingError>{error.apiError?.message}</LoadingError>;
+  const failed = list.find((query) => query.isError);
+  if (failed)
+    return <LoadingError>{parseAPIError(failed.error).message}</LoadingError>;
 
   if (list.some((query) => query.isLoading)) return <ContentLoadingOverlay />;
 

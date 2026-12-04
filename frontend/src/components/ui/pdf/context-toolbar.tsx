@@ -27,7 +27,7 @@ interface ContextToolbarProps {
   onHighlight: (color: string) => void;
   onComment: () => void;
   onChangeColor: (color: string) => void;
-  onOpenDetails: () => void;
+  onToggleDetails: () => void;
   onDelete: () => void;
 }
 
@@ -90,7 +90,7 @@ function ElementActions(props: ActionProps & { annotation: AnnotationItem }) {
     readOnly,
     onComment,
     onChangeColor,
-    onOpenDetails,
+    onToggleDetails,
     onDelete,
   } = props;
 
@@ -119,7 +119,7 @@ function ElementActions(props: ActionProps & { annotation: AnnotationItem }) {
         </ToolbarIcon>
       )}
 
-      <ToolbarIcon label="Open in panel" onClick={onOpenDetails}>
+      <ToolbarIcon label="Toggle panel" onClick={onToggleDetails}>
         <LuPanelRightOpen />
       </ToolbarIcon>
 

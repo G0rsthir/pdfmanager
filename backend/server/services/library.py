@@ -18,9 +18,10 @@ from server.const import (
     UnsetEnum,
 )
 from server.exceptions import (
+    DataIntegrityError,
+    DomainRule,
     InsufficientPermissionError,
     InvalidActionError,
-    UserNotFoundError,
 )
 from server.infrastructure.pdf import PdfFile
 from server.infrastructure.search import ContentFragment, FragmentType, SearchBackend
@@ -226,7 +227,7 @@ class LibraryService:
             return
 
         if source.id == parent_id:
-            raise InvalidActionError(rule="collection_parent_self", msg="Collection cannot be its own parent")
+            raise InvalidActionError(rule=DomainRule.COLLECTION_PARENT_SELF, msg="Collection cannot be its own parent")
 
         perm = await self._permission_repo.get_effective_for_collection(source_id, user_id)
 
@@ -244,14 +245,14 @@ class LibraryService:
             )
             if not visible_parent:
                 raise InvalidActionError(
-                    rule="collection_move_shared_root", msg="Collection shared with you cannot be moved"
+                    rule=DomainRule.COLLECTION_MOVE_SHARED_ROOT, msg="Collection shared with you cannot be moved"
                 )
 
         if parent_id is None:
             # Nested collections inherit their owner
             if not owner or owner.user_id != user_id:
                 raise InvalidActionError(
-                    rule="collection_root_owner_only", msg="Only owner can move collection to the top level"
+                    rule=DomainRule.COLLECTION_ROOT_OWNER_ONLY, msg="Only owner can move collection to the top level"
                 )
 
             await self._permission_repo.grant(source_id, user_id, ResourcePermissionLevel.OWNER)
@@ -260,14 +261,15 @@ class LibraryService:
 
         if parent_id in await self._collection_repo.list_subtree_ids(source_id):
             raise InvalidActionError(
-                rule="collection_parent_descendant", msg="Collection cannot be moved into its own subcollection"
+                rule=DomainRule.COLLECTION_PARENT_DESCENDANT,
+                msg="Collection cannot be moved into its own subcollection",
             )
 
         parent = await self._collection_repo.get_by_id(parent_id)
 
         if parent.entity_type != "group":
             raise InvalidActionError(
-                rule="collection_parent_must_be_group", msg="Collection can only be moved into groups"
+                rule=DomainRule.COLLECTION_PARENT_MUST_BE_GROUP, msg="Collection can only be moved into groups"
             )
 
         parent_perm = await self._permission_repo.get_effective_for_collection(parent_id, user_id)
@@ -288,7 +290,7 @@ class LibraryService:
 
         if target_owner is None or any(owners.get(cid) != target_owner for cid in source_collection_ids):
             raise InvalidActionError(
-                rule="move_cross_owner", msg="Items can only be moved within their owner's library"
+                rule=DomainRule.MOVE_CROSS_OWNER, msg="Items can only be moved within their owner's library"
             )
 
     async def _filter_same_owner(self, source_collection_id: UUID, candidate_ids: list[UUID]) -> list[UUID]:
@@ -468,7 +470,9 @@ class LibraryService:
 
         collection = await self._collection_repo.get_by_id(collection_id)
         if collection.entity_type != "folder":
-            raise InvalidActionError(rule="file_collection_must_be_folder", msg="File can only be added to folders")
+            raise InvalidActionError(
+                rule=DomainRule.FILE_COLLECTION_MUST_BE_FOLDER, msg="File can only be added to folders"
+            )
 
         if collection_id != file.collection_id:
             await self._ensure_same_owner({file.collection_id}, collection_id)
@@ -542,7 +546,9 @@ class LibraryService:
 
             collection = await self._collection_repo.get_by_id(collection_id)
             if collection.entity_type != "folder":
-                raise InvalidActionError(rule="file_collection_must_be_folder", msg="File can only be added to folders")
+                raise InvalidActionError(
+                    rule=DomainRule.FILE_COLLECTION_MUST_BE_FOLDER, msg="File can only be added to folders"
+                )
 
             await self._ensure_same_owner({f.collection_id for f in files_by_id.values()}, collection_id)
 
@@ -588,7 +594,7 @@ class LibraryService:
         owner_perm = await self._permission_repo.get_effective_owner_for_collection(collection_id)
 
         if not owner_perm:
-            raise InvalidActionError(rule="collection_owner_not_found", msg="Collection owner not found")
+            raise DataIntegrityError(f"Collection has no owner: {collection_id}")
 
         stored_file = await self._store_pdf_file(file=file, user_id=owner_perm.user_id)
 
@@ -645,7 +651,7 @@ class LibraryService:
 
         content_type = self._get_content_type(file)
         if content_type != "application/pdf":
-            raise InvalidActionError(rule="upload_pdf_only", msg="Only PDF files are supported")
+            raise InvalidActionError(rule=DomainRule.UPLOAD_PDF_ONLY, msg="Only PDF files are supported")
 
         stored_file = await self._storage_backend.save(
             scope=f"pdf/{str(user_id)}",
@@ -850,7 +856,7 @@ class LibraryService:
         annotation = await self._annotation_repo.get_by_id(annotation_id)
         if annotation.file_id != file_id:
             raise InvalidActionError(
-                rule="file_annotation_mismatch", msg="Annotation does not belong to the specified file"
+                rule=DomainRule.FILE_ANNOTATION_MISMATCH, msg="Annotation does not belong to the specified file"
             )
 
         if label is not UNSET:
@@ -859,7 +865,7 @@ class LibraryService:
         # An empty body clears a comment, but a note is nothing without one
         if body is not None:
             if not body and annotation.entity_type == AnnotationType.NOTE:
-                raise InvalidActionError(rule="note_body_required", msg="A note must have a body")
+                raise InvalidActionError(rule=DomainRule.NOTE_BODY_REQUIRED, msg="A note must have a body")
             annotation.body = body
 
         annotation.color = color or annotation.color
@@ -895,7 +901,7 @@ class LibraryService:
 
         if annotation.file_id != file_id:
             raise InvalidActionError(
-                rule="file_annotation_mismatch", msg="Annotation does not belong to the specified file"
+                rule=DomainRule.FILE_ANNOTATION_MISMATCH, msg="Annotation does not belong to the specified file"
             )
         await self._annotation_repo.delete(annotation)
         await self._annotation_repo.commit()
@@ -1048,13 +1054,13 @@ class LibraryService:
 
         if not assignment or assignment.resource_id != collection_id:
             raise InvalidActionError(
-                rule="permission_assignment_mismatch",
+                rule=DomainRule.PERMISSION_ASSIGNMENT_MISMATCH,
                 msg="Permission assignment does not belong to the specified collection",
             )
 
         if assignment.is_owner:
             raise InvalidActionError(
-                rule="delete_owner_permission",
+                rule=DomainRule.DELETE_OWNER_PERMISSION,
                 msg="Owner permissions cannot be deleted",
             )
 
@@ -1076,13 +1082,13 @@ class LibraryService:
 
         if not assignment or assignment.resource_id != collection_id:
             raise InvalidActionError(
-                rule="permission_assignment_mismatch",
+                rule=DomainRule.PERMISSION_ASSIGNMENT_MISMATCH,
                 msg="Permission assignment does not belong to the specified collection",
             )
 
         if assignment.is_owner:
             raise InvalidActionError(
-                rule="update_owner_permission",
+                rule=DomainRule.UPDATE_OWNER_PERMISSION,
                 msg="Owner permissions cannot be modified",
             )
 
@@ -1105,11 +1111,14 @@ class LibraryService:
         user = await self._user_repo.get_by_email(email)
 
         if not user:
-            raise UserNotFoundError(email)
+            raise InvalidActionError(
+                rule=DomainRule.INVITE_USER_NOT_FOUND,
+                msg="User with this email does not exist",
+            )
 
         if user.id == user_id:
             raise InvalidActionError(
-                rule="invite_self",
+                rule=DomainRule.INVITE_SELF,
                 msg="Users cannot invite themselves to collections",
             )
 
@@ -1117,7 +1126,7 @@ class LibraryService:
 
         if perm and perm.is_owner:
             raise InvalidActionError(
-                rule="invite_owner",
+                rule=DomainRule.INVITE_OWNER,
                 msg="User is already an owner of the collection",
             )
 

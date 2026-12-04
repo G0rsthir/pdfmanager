@@ -602,6 +602,14 @@ export function ReactPDFViewer(props: ReactPDFViewerProps) {
     setShowAnnotations(true);
   }, []);
 
+  const toggleAnnotationsPanel = useCallback(() => {
+    if (showAnnotations) {
+      setShowAnnotations(false);
+      return;
+    }
+    openAnnotationsPanel();
+  }, [showAnnotations, openAnnotationsPanel]);
+
   const handleOpenAnnotation = useCallback(
     (annotation: AnnotationItem) => {
       select({
@@ -785,7 +793,7 @@ export function ReactPDFViewer(props: ReactPDFViewerProps) {
                   onHighlight={handleHighlight}
                   onComment={handleComment}
                   onChangeColor={handleChangeColor}
-                  onOpenDetails={openAnnotationsPanel}
+                  onToggleDetails={toggleAnnotationsPanel}
                   onDelete={handleDeleteSelected}
                 />
               )}

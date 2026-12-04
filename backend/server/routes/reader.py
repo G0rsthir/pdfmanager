@@ -45,7 +45,7 @@ async def koreader_update_progress(
     file = await reader_service.resolve_koreader_file(user_id=access_session.user_id, document=data.document)
 
     if not file:
-        raise LibraryFileNotFoundError(identifier=data.document, msg="Hash not found in library")
+        raise LibraryFileNotFoundError(identifier=data.document)
 
     await library_service.patch_file_state(
         file_id=file.id,

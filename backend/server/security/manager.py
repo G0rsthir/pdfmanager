@@ -263,7 +263,7 @@ class AuthManager[T](OAuth2PasswordBearer):
 
         return await self._get_current_context(payload)
 
-    async def __call__(
+    async def __call__(  # type: ignore[override]
         self,
         request: Request,
         security_scopes: SecurityScopes = None,  # type: ignore

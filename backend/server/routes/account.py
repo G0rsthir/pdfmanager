@@ -11,8 +11,9 @@ from server.dependencies import (
     IdentityServiceDependency,
     TokenServiceDependency,
 )
-from server.exceptions import FieldError, ForbiddenActionError, InvalidActionError
+from server.exceptions import DomainRule, ForbiddenActionError, InvalidActionError
 from server.routes._assemblers import build_api_key_response
+from server.routes._errors import password_field_rules, raise_as_field_error
 from server.schemas.account import DetailsUpdate
 from server.schemas.security import (
     AccessSessionContext,
@@ -24,6 +25,14 @@ from server.schemas.security import (
 )
 
 router = APIRouter(prefix="/account")
+
+
+_FIELD_RULES = {
+    DomainRule.EMAIL_ALREADY_IN_USE: "email",
+    DomainRule.INVALID_OLD_PASSWORD: "password_old",
+    DomainRule.SCOPE_NOT_GRANTED_TO_USER: "scopes",
+    **password_field_rules(password="password_new"),
+}
 
 
 @router.put(path="/details", operation_id="UpdateUserAccountDetails")
@@ -42,9 +51,7 @@ async def update_details(
             email=details_update.email,
         )
     except InvalidActionError as e:
-        if e.rule == "email_already_in_use":
-            raise FieldError(field="email", msg="Email is already in use") from e
-        raise
+        raise_as_field_error(e, _FIELD_RULES)
 
 
 @router.put(path="/password", operation_id="UpdateUserPassword")
@@ -64,9 +71,7 @@ async def update_password(
             password_old=credentials.password_old,
         )
     except InvalidActionError as e:
-        if e.rule == "invalid_old_password":
-            raise FieldError(field="password_old", msg=e.msg) from e
-        raise
+        raise_as_field_error(e, _FIELD_RULES)
 
 
 @router.get(path="/keys", response_model=list[ApiKeyResponse], operation_id="ListPersonalApiKeys")
@@ -100,11 +105,7 @@ async def create_api_key(
             scopes=data.scopes,
         )
     except InvalidActionError as e:
-        if e.rule == "scope_not_granted_to_user":
-            raise FieldError(
-                field="scopes", msg=f"An API key cannot be granted scopes the user does not already have. {e}"
-            ) from e
-        raise
+        raise_as_field_error(e, _FIELD_RULES)
 
     access_token = token_service.issue_access_token(
         user_id=result.user_id,

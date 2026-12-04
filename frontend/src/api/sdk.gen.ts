@@ -313,7 +313,7 @@ export const revokeToken = <ThrowOnError extends boolean = false>(
 /**
  * Authenticate With Password
  *
- * Create access and refresh tokens using Basic Auth.
+ * Create access and refresh tokens using Basic Auth
  */
 export const createAuthToken = <ThrowOnError extends boolean = false>(
   options: Options<CreateAuthTokenData, ThrowOnError>,

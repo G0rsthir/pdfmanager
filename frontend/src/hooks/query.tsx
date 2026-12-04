@@ -23,13 +23,8 @@ export function useAPIQuery<
   TQueryKey extends QueryKey = QueryKey,
 >(
   options: UseQueryOptions<TQueryFnData, TError, TData, TQueryKey>,
-): UseQueryResult<TData, TError> & { apiError: APIError | null } {
-  const query = useQuery({ ...options });
-
-  return {
-    ...query,
-    apiError: query.isError ? parseAPIError(query.error) : null,
-  };
+): UseQueryResult<TData, TError> {
+  return useQuery(options);
 }
 
 export function useAPIMutation<

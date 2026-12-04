@@ -9,6 +9,7 @@
     "lint": "oxlint",
     "tsc": "npx tsc -b .",
     "preview": "vite preview",
+    "test": "vitest run",
     "openapi": "openapi-ts",
     "typegen": "chakra typegen src/config/system.ts --tsconfig tsconfig.app.json"
   },
@@ -39,8 +40,9 @@
     "oxc-transform-react": "^0.156.0",
     "oxlint": "^1.93.0",
     "oxlint-tsgolint": "^7.0.2007",
-    "typescript": "~7.0.2",
-    "vite": "^8.3.4"
+    "typescript": "^6.0.3",
+    "vite": "^8.3.4",
+    "vitest": "^5.1.1"
   },
   "overrides": {
     "swagger-ui-react": {

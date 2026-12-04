@@ -11,10 +11,10 @@ import { TasksPage } from "@/features/admin/tools/tasks";
 import { SessionExpiredPage } from "@/features/auth/expired";
 import { LoginPage } from "@/features/auth/login";
 import { LogoutPage } from "@/features/auth/logout";
+import { SsoErrorPage } from "@/features/auth/sso-error";
 import { DashboardPage } from "@/features/dashboard";
 import { Error404Page } from "@/features/error/404";
 import { Error500Page } from "@/features/error/500";
-import { DynamicErrorPage } from "@/features/error/dynamic";
 import { Layout } from "@/features/layout";
 import { FavoritesPage } from "@/features/library/favorites";
 import { FileDetailsPage } from "@/features/library/file";
@@ -57,6 +57,11 @@ const APIDocumentationPage = makeLazyLoad(
 
 const router = createBrowserRouter([
   {
+    path: "/login/error",
+    element: <SsoErrorPage />,
+    errorElement: import.meta.env.PROD ? <Error500Page /> : undefined,
+  },
+  {
     path: "/login",
     element: <LoginPage />,
     errorElement: import.meta.env.PROD ? <Error500Page /> : undefined,
@@ -75,10 +80,6 @@ const router = createBrowserRouter([
     path: "/logout",
     element: <LogoutPage />,
     errorElement: import.meta.env.PROD ? <Error500Page /> : undefined,
-  },
-  {
-    path: "/error",
-    element: <DynamicErrorPage />,
   },
   {
     id: "app",

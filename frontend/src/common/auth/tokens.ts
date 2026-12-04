@@ -4,21 +4,30 @@ import {
   refreshAuthToken,
   revokeToken,
 } from "@/api/sdk.gen";
-import type { AccessToken, CreateAuthTokenData } from "@/api/types.gen";
+import type { AccessTokenResponse, CreateAuthTokenData } from "@/api/types.gen";
 // Import the client with interceptor from "@/config/api"
 import { client } from "@/config/api";
 import { useGlobalStore } from "@/store";
 
 // Store active refresh state in memory, this allows for parallel api request to wait for new token
 export const refreshState: {
-  refreshRequest?: Promise<AccessToken | undefined>;
-  tokenExpires?: Date;
-} = {};
+  refreshRequest?: Promise<AccessTokenResponse | undefined>;
+  tokenExpires: number;
+} = {
+  tokenExpires: 0,
+};
+
+export function rememberToken(token: AccessTokenResponse) {
+  client.setConfig({ auth: token.access_token });
+  refreshState.tokenExpires = Date.now() + token.expires_in * 1000;
+}
 
 /**
  * The token can be generated either by the API interceptor or the state loader.
  */
-export async function renewAccessToken(): Promise<AccessToken | undefined> {
+export async function renewAccessToken(): Promise<
+  AccessTokenResponse | undefined
+> {
   try {
     const response = await refreshAuthToken({
       throwOnError: true,
@@ -27,11 +36,7 @@ export async function renewAccessToken(): Promise<AccessToken | undefined> {
       },
     });
 
-    client.setConfig({
-      auth: response.data.access_token,
-    });
-
-    refreshState.tokenExpires = response.data.expires;
+    rememberToken(response.data);
 
     return response.data;
   } catch {
@@ -48,11 +53,7 @@ export async function signinWithPassword(data: CreateAuthTokenData["body"]) {
     },
   });
 
-  client.setConfig({
-    auth: response.data.access_token,
-  });
-
-  refreshState.tokenExpires = response.data.expires;
+  rememberToken(response.data);
 }
 
 export async function getUserSession() {

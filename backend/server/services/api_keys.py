@@ -2,7 +2,7 @@ from datetime import datetime
 from uuid import UUID
 
 from server.const import AccessScope, SessionTypeEnum
-from server.exceptions import AuthenticationError, InvalidActionError, SessionNotFoundError
+from server.exceptions import AuthenticationError, DomainRule, InvalidActionError, SessionNotFoundError
 from server.models import ORMSession
 from server.repositories import SessionRepository, UserRepository
 from server.schemas.security import ApiKeyCreateResult
@@ -31,7 +31,7 @@ class ApiKeyService:
         # A user who creates a token cannot assign scopes they do not have
         for scope in scopes:
             if scope not in user.role.scopes:
-                raise InvalidActionError(rule="scope_not_granted_to_user", msg=f"Forbidden scope '{scope}'")
+                raise InvalidActionError(rule=DomainRule.SCOPE_NOT_GRANTED_TO_USER, msg=f"Forbidden scope '{scope}'")
 
         return await self.create_api_key(
             user_id=user_id,

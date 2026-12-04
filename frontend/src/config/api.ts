@@ -1,11 +1,14 @@
 import { client } from "@/api/client.gen";
 import { type Options } from "@/api/sdk.gen";
-import type { AccessToken } from "@/api/types.gen";
+import type { AccessTokenResponse } from "@/api/types.gen";
+import { rememberReturnPath } from "@/common/auth/return-path";
+
 import {
   getUserSession,
   refreshState,
   renewAccessToken,
 } from "@/common/auth/tokens";
+import { toAPIError } from "@/common/error";
 import { useGlobalStore } from "@/store";
 
 client.setConfig({
@@ -16,7 +19,9 @@ client.setConfig({
 /**
  * Used by the api interceptor to refresh the access token
  */
-export async function refreshAccess(): Promise<AccessToken | undefined> {
+export async function refreshAccess(): Promise<
+  AccessTokenResponse | undefined
+> {
   if (refreshState.refreshRequest) return await refreshState.refreshRequest;
 
   refreshState.refreshRequest = (async () => {
@@ -29,6 +34,7 @@ export async function refreshAccess(): Promise<AccessToken | undefined> {
 
   if (!token) {
     useGlobalStore.getState().updateSession(undefined);
+    rememberReturnPath(window.location);
     window.location.replace("/expired");
     return;
   }
@@ -42,21 +48,7 @@ export async function refreshAccess(): Promise<AccessToken | undefined> {
   return token;
 }
 
-export async function getAccessToken(): Promise<string | undefined> {
-  const expired =
-    !refreshState.tokenExpires || refreshState.tokenExpires <= new Date();
-
-  if (expired) {
-    if (refreshState.refreshRequest) {
-      const accessToken = await refreshState.refreshRequest;
-      return accessToken?.access_token;
-    }
-
-    const token = await refreshAccess();
-    return token?.access_token;
-  }
-  return client.getConfig().auth as string | undefined;
-}
+client.interceptors.error.use((error, response) => toAPIError(error, response));
 
 // Get a new auth JWT when the current one expires
 client.interceptors.request.use(async (request, options: Options) => {
@@ -67,7 +59,7 @@ client.interceptors.request.use(async (request, options: Options) => {
     return request;
 
   // Return original if session is not expired
-  if (refreshState.tokenExpires > new Date()) return request;
+  if (refreshState.tokenExpires > Date.now()) return request;
 
   // Return original if request does not have auth header
   if (!request.headers.has("authorization")) return request;
