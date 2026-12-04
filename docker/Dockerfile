@@ -11,7 +11,7 @@ RUN npm run build
 
 
 # Build backend
-FROM python:3.14-slim AS backend-build
+FROM python:3.15-slim AS backend-build
 
 COPY --from=ghcr.io/astral-sh/uv:0.13 /uv /bin/uv
 
@@ -34,7 +34,7 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 
 
 # Runtime
-FROM python:3.14-slim
+FROM python:3.15-slim
 
 RUN apt-get update && \
     apt-get install -y --no-install-recommends nginx supervisor && \
