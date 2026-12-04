@@ -13,8 +13,7 @@ import {
 } from "@/api/types.gen";
 import { useCan } from "@/common/auth/hooks";
 import { parseAPIError } from "@/common/error";
-import { LoadingError } from "@/components/ui/error";
-import { ContentLoadingOverlay } from "@/components/ui/feedback";
+import { QueryView } from "@/components/ui/feedback";
 import { ReactPDFViewer } from "@/components/ui/pdf";
 import type {
   AnnotationsApi,
@@ -70,14 +69,9 @@ export function FileReaderPage() {
     },
   });
 
-  if (query.isError)
-    return <LoadingError>{query.apiError?.message}</LoadingError>;
-
-  if (query.isFetching) return <ContentLoadingOverlay />;
-
-  const file = query.data;
-
-  return file && <FileReader file={file} />;
+  return (
+    <QueryView query={query}>{(file) => <FileReader file={file} />}</QueryView>
+  );
 }
 
 function FileReader({ file }: { file: FileResponse }) {
@@ -204,7 +198,6 @@ function useAnnotations(fileId: string): AnnotationsApi {
     create: createAnnotation,
     update: updateAnnotation,
     delete: deleteAnnotation,
-    error: annotationsQ.apiError,
     labels: labelsQ.data,
   };
 }

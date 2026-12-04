@@ -303,7 +303,7 @@ function OidcProviderView(props: {
 
   return (
     <>
-      <Form onSubmit={() => void form.handleSubmit}>
+      <Form onSubmit={() => form.handleSubmit()}>
         <Stack gap={6} pt={2}>
           <Box bg="bg.muted" borderRadius="l3" p={4}>
             <Stack gap={1}>

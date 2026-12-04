@@ -31,7 +31,6 @@ export interface AnnotationsApi {
   create: (input: CreateAnnotation) => void;
   update: (id: string, patch: PatchAnnotation) => void;
   delete: (id: string) => void;
-  error?: Error | null;
   labels?: string[];
 }
 
